@@ -23,7 +23,17 @@ def git(repo: Path, *args: str) -> bytes:
 
 
 def resolve_sha(repo: Path, ref: str = "HEAD") -> str:
-    return git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+    repo = Path(repo)
+    if not repo.is_dir():
+        raise RuntimeError(f"{repo} is not a folder")
+    try:
+        git(repo, "rev-parse", "--git-dir")
+    except RuntimeError:
+        raise RuntimeError(f"{repo} is not a git repo: point --repo at a folder you cloned with git")
+    try:
+        return git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+    except RuntimeError:
+        raise RuntimeError(f"No commit, branch or tag called {ref!r} in {repo.name}")
 
 
 def repo_key(repo: Path) -> str:

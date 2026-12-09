@@ -79,6 +79,8 @@ SCHEMA = {
 def claude_bin() -> str:
     env = os.environ.get("PM_CODE_ANSWERS_CLAUDE")
     if env:
+        if not Path(env).is_file():
+            raise RuntimeError(f"PM_CODE_ANSWERS_CLAUDE points to {env}, which does not exist")
         return env
     found = shutil.which("claude")
     if found:
@@ -101,8 +103,13 @@ def run_claude(question: str, cwd: Path, model: str, timeout: int) -> dict:
         "--output-format", "json",
         "--json-schema", json.dumps(SCHEMA),
     ]
-    out = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout,
-                         encoding="utf-8", errors="replace")
+    try:
+        out = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout,
+                             encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        raise RuntimeError(f"Could not start Claude Code at {cmd[0]}")
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"No answer after {timeout} seconds; try a narrower question")
     try:
         data = json.loads(out.stdout)
     except json.JSONDecodeError:
@@ -120,6 +127,8 @@ def answers_dir(repo: Path, home: Path) -> Path:
 
 def ask(repo: Path, question: str, ref: str = "HEAD", home: Path | None = None,
         model: str = "opus", timeout: int = 600) -> dict:
+    if not question.strip():
+        raise RuntimeError("Ask a question first")
     home = home or default_home()
     repo = Path(repo).resolve()
     sha = resolve_sha(repo, ref)

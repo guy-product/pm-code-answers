@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import socket
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -63,6 +65,15 @@ def make_handler(repo: Path, ref: str):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False  # a second server on a busy port must fail, not share it
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows lets two servers share a port without it
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--repo", required=True)
@@ -70,8 +81,14 @@ def main():
     p.add_argument("--port", type=int, default=8780)
     a = p.parse_args()
     repo = Path(a.repo).resolve()
-    sha = resolve_sha(repo, a.commit)
-    server = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(repo, a.commit))
+    try:
+        sha = resolve_sha(repo, a.commit)
+    except RuntimeError as e:
+        sys.exit(f"error: {e}")
+    try:
+        server = Server(("127.0.0.1", a.port), make_handler(repo, a.commit))
+    except OSError:
+        sys.exit(f"error: port {a.port} is in use; pick another with --port")
     print(f"Answering from {repo.name} at {sha[:7]}: http://127.0.0.1:{a.port}")
     server.serve_forever()
 

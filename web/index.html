@@ -59,7 +59,7 @@ function card(rec, open) {
   if (rec.stale) s.append(el("span", "old", "Code has changed since"));
   d.append(s);
   const b = el("div", "body");
-  if (!rec.lines.length) b.append(el("div", "none", "Not in the code."));
+  if (!rec.lines.length && rec.verdict === "not_in_code") b.append(el("div", "none", "Not in the code."));
   const ul = el("ul");
   for (const line of rec.lines) {
     const li = el("li", null, line.text); li.append(el("br"));
@@ -76,9 +76,11 @@ function card(rec, open) {
   const searched = rec.searched || [];
   if (searched.length) {
     const withHits = searched.filter(t => t.matches > 0);
-    const head = withHits.length
-      ? "Searched " + rec.files_searched + " files for " + searched.length + " terms. " + withHits.length + " had matches that were judged unrelated, open to check them"
-      : "Searched " + rec.files_searched + " files for " + searched.length + " terms. None was found";
+    const terms = searched.length === 1 ? "1 term" : searched.length + " terms";
+    const head = "Searched " + rec.files_searched + " files for " + terms + ". " + (
+      rec.verdict !== "no" ? "Open to see the matches"
+      : withHits.length ? withHits.length + " found matches that were judged unrelated, open to check them"
+      : "None was found");
     const sd = el("details", "searched"); sd.append(el("summary", null, head));
     const sl = el("ul");
     for (const t of searched) {

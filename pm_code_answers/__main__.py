@@ -14,7 +14,11 @@ def main() -> int:
     p.add_argument("--commit", default="HEAD")
     p.add_argument("--json", action="store_true", help="print the saved record")
     a = p.parse_args()
-    rec = ask(a.repo, a.question, a.commit)
+    try:
+        rec = ask(a.repo, a.question, a.commit)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     if a.json:
         print(json.dumps(rec, indent=2))
         return 0
