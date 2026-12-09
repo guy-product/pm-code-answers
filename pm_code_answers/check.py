@@ -58,6 +58,7 @@ def check_citation(root: Path, cite: dict) -> tuple[dict | None, str]:
 
 MAX_FILE = 1_000_000  # bytes; larger files are skipped by the search recount
 SAMPLE_HITS = 5
+MIN_TERM = 3          # shorter search terms match everything and prove nothing
 
 
 def text_files(root: Path):
@@ -79,7 +80,7 @@ def recount_searches(searched: list, root: Path) -> tuple[list[dict], int]:
         # "vonage / nexmo" is two searches; as one literal it would never match
         for term in re.split(r"\s*(?:/|\||,|\bor\b)\s*", str(item.get("term", ""))):
             term = term.strip()
-            if term and term.lower() not in {t["term"].lower() for t in terms}:
+            if len(term) >= MIN_TERM and term.lower() not in {t["term"].lower() for t in terms}:
                 terms.append({"term": term, "matches": 0, "files": 0, "hits": []})
     files = 0
     for path, text in text_files(root):
@@ -102,8 +103,9 @@ def recount_searches(searched: list, root: Path) -> tuple[list[dict], int]:
 def check_answer(raw: dict, root: Path) -> dict:
     """Keep each answer line that has at least one citation that holds up.
 
-    A "no" rests on the searches, not on citations: each search is re-run here,
-    and a "no" with no searches becomes "not_in_code".
+    A "no" rests on cited code (a rule that blocks it) or on searches that found
+    nothing (a missing feature). Each search is re-run here. A "no" with neither
+    becomes "not_in_code".
     """
     kept, dropped = [], []
     for line in raw.get("lines") or []:
@@ -124,7 +126,7 @@ def check_answer(raw: dict, root: Path) -> dict:
     verdict = raw.get("verdict", "not_in_code")
     searched, files = recount_searches(raw.get("searched"), root)
     if verdict == "no":
-        if not searched:
+        if not searched and not kept:
             verdict = "not_in_code"
     elif not kept:
         verdict = "not_in_code"

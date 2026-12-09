@@ -24,7 +24,7 @@ def main() -> int:
         print(f"- {line['text']}  [{cites}]")
     if not rec["lines"] and rec["verdict"] != "no":
         print("Not in the code.")
-    if rec["verdict"] == "no" or rec["searched"]:
+    if rec["searched"]:
         print(f"Searched {rec['files_searched']} files:")
         for t in rec["searched"]:
             where = ", ".join(f"{h['path']}:{h['line']}" for h in t["hits"][:3])

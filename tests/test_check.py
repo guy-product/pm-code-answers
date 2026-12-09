@@ -104,6 +104,14 @@ class NoAnswerTest(Base):
         self.assertEqual(len(out["searched"]), 1)
         self.assertEqual(out["searched"][0]["matches"], 1)
 
+    def test_no_backed_by_cited_rule_needs_no_searches(self):
+        out = self.no([], [{"text": "Only admins can export.", "citations": [cite()]}])
+        self.assertEqual(out["verdict"], "no")
+        self.assertEqual(out["searched"], [])
+
+    def test_short_terms_ignored(self):
+        self.assertEqual([t["term"] for t in self.no([{"term": "on / SMS", "looking_for": ""}])["searched"]], ["SMS"])
+
     def test_bundled_terms_are_split(self):
         out = self.no([{"term": "twilio / view-only or SMS", "looking_for": ""}])
         self.assertEqual([(t["term"], t["matches"]) for t in out["searched"]],
