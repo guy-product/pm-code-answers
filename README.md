@@ -58,10 +58,20 @@ python3 -m pm_code_answers --repo /path/to/repo "Can a viewer turn a flag on in 
 
 Copies and answers live in `~/.pm-code-answers`. Set `PM_CODE_ANSWERS_HOME` to keep them somewhere else, such as a bigger drive.
 
+## Score it on your own code
+
+Write questions you already know the answers to, then run them all:
+
+```bash
+python3 eval/run_eval.py --repo /path/to/repo --questions questions.json --out results.json
+```
+
+Each question is `{"id": 1, "question": "...", "expected_verdict": "yes", "must_mention": ["..."]}`, with `yes`, `no` or `partly`. Results are saved after every question, and a rerun skips the ones already done.
+
 ## Tests
 
 ```bash
-python3 -m unittest tests.test_check tests.test_store
+python3 -m unittest discover -s tests -t .
 ```
 
 ## License
