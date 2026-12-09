@@ -21,6 +21,8 @@ How to work:
 
 How to answer:
 - verdict: yes, no or partly when the code settles the question; not_in_code when it does not.
+- Paid plans: before you say yes, check whether the feature is locked behind a plan, license or flag in this code (an upgrade notice, a disabled button, a premium or enterprise check). If it is, the verdict is partly, and the first line says which plan unlocks it.
+- Workarounds: when there is no built-in feature but a general one could be made to do it (for example a generic webhook), the verdict is no; one line may name the workaround.
 - lines: 1 to 6 short lines in plain words. Say what the product does and what a user sees or can set, never how the code works.
 - Use names a user sees in the product (pages, settings, roles, integrations). No function, class or variable names unless the user sees them too.
 - Every line needs at least one citation: the file path relative to the current folder, the start and end line, and a quote copied exactly from those lines (one line of code is enough).
