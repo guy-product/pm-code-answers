@@ -22,8 +22,13 @@ def main() -> int:
     for line in rec["lines"]:
         cites = ", ".join(f"{c['path']}:{c['start_line']}" for c in line["citations"])
         print(f"- {line['text']}  [{cites}]")
-    if not rec["lines"]:
+    if not rec["lines"] and rec["verdict"] != "no":
         print("Not in the code.")
+    if rec["verdict"] == "no" or rec["searched"]:
+        print(f"Searched {rec['files_searched']} files:")
+        for t in rec["searched"]:
+            where = ", ".join(f"{h['path']}:{h['line']}" for h in t["hits"][:3])
+            print(f"  {t['term']!r}: {t['matches']} matches" + (f" ({where})" if where else ""))
     if rec["dropped"]:
         print(f"({len(rec['dropped'])} line(s) dropped: citation did not hold up)")
     return 0

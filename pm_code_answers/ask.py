@@ -25,6 +25,12 @@ How to answer:
 - Use names a user sees in the product (pages, settings, roles, integrations). No function, class or variable names unless the user sees them too.
 - Every line needs at least one citation: the file path relative to the current folder, the start and end line, and a quote copied exactly from those lines (one line of code is enough).
 - A line you cannot cite does not go in. If nothing can be cited, give verdict not_in_code and no lines.
+
+When the answer is no:
+- A missing feature cannot be cited. Never cite unrelated code as proof that something is missing.
+- searched: list every search you ran to look for it, one word or phrase per entry (no slashes, no "or"), as plain text (case is ignored), with what you were looking for. Cover the words a user would use, the likely vendor or library names and the likely setting names.
+- lines: only things that exist and bear directly on the question (for example a setting that does part of it), each cited. Never restate the no in a line: the verdict and the searches say it. No lines is fine.
+- For yes and partly, searched is optional.
 """
 
 SCHEMA = {
@@ -55,8 +61,19 @@ SCHEMA = {
                 "required": ["text", "citations"],
             },
         },
+        "searched": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "term": {"type": "string"},
+                    "looking_for": {"type": "string"},
+                },
+                "required": ["term", "looking_for"],
+            },
+        },
     },
-    "required": ["verdict", "lines"],
+    "required": ["verdict", "lines", "searched"],
 }
 
 

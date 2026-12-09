@@ -7,8 +7,29 @@ What it does for you:
 - **Answers from the code, not from memory.** Claude reads the repo at one commit and answers in product words: pages, settings, roles, integrations
 - **Shows where each line comes from.** Click a file and line to see the code behind it
 - **Eliminates made-up lines.** A line stays only if its quote is found at the lines it cites; with nothing left, the answer is "Not in the code"
+- **Shows how it knows a "no".** A missing feature can't be cited, so a "no" lists every search it ran, and the tool runs each search again itself and shows what it found
 - **Knows when an answer is old.** Each answer keeps its commit, and the page marks answers from code that has changed since
 - **Read only.** It never edits, branches or pushes
+
+## See it
+
+Asked of [pmind](https://github.com/guyproductmanagement-lab/pmind), a PM second brain for Claude Code:
+
+```text
+$ python3 -m pm_code_answers --repo pmind "Can the product send SMS text messages to customers?"
+no  (commit f7c7efb, 18s)
+- The only outgoing messages the product helps with are team-chat posts (Slack, Teams,
+  Google Chat, Discord, Mattermost). These are drafts for the owner's own team, and nothing
+  is sent until the owner says yes.  [brain/core/skills/slack-post/SKILL.md:4]
+Searched 658 files:
+  'sms': 0 matches
+  'twilio': 0 matches
+  'text message': 0 matches
+  'whatsapp': 1 matches (brain/docs/CHANGELOG.md:49)
+  ...
+```
+
+The page at `http://127.0.0.1:8780` shows the same answer. Click a file and line to see the code, or open the searches to see each match.
 
 ## Try it
 
@@ -32,7 +53,8 @@ python3 -m pm_code_answers --repo /path/to/repo "Can a viewer turn a flag on in 
 1. The repo's files at the chosen commit are copied once into a read-only folder
 2. Claude Code runs on that folder with only its read and search tools, and returns each answer line with its citations
 3. The check opens every cited file, confirms the lines exist and finds the quote within 2 lines of them; lines that fail are dropped
-4. The answer is saved with its commit, so later visits show it and flag it once the code moves on
+4. For a "no", the check runs each listed search over every text file and counts the matches; a "no" with no searches becomes "Not in the code"
+5. The answer is saved with its commit, so later visits show it and flag it once the code moves on
 
 Copies and answers live in `D:\pm-code-answers` on Windows when a D: drive exists, else `~/.pm-code-answers`. Set `PM_CODE_ANSWERS_HOME` to choose.
 

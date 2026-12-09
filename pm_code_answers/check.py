@@ -56,8 +56,55 @@ def check_citation(root: Path, cite: dict) -> tuple[dict | None, str]:
     }, ""
 
 
+MAX_FILE = 1_000_000  # bytes; larger files are skipped by the search recount
+SAMPLE_HITS = 5
+
+
+def text_files(root: Path):
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.name == ".pm-code-answers-complete":
+            continue
+        if path.stat().st_size > MAX_FILE:
+            continue
+        data = path.read_bytes()
+        if b"\0" in data[:8000]:
+            continue
+        yield path, data.decode("utf-8", errors="replace")
+
+
+def recount_searches(searched: list, root: Path) -> tuple[list[dict], int]:
+    """Run every search Claude says it ran, ourselves: literal text, case ignored."""
+    terms = []
+    for item in searched or []:
+        # "vonage / nexmo" is two searches; as one literal it would never match
+        for term in re.split(r"\s*(?:/|\||,|\bor\b)\s*", str(item.get("term", ""))):
+            term = term.strip()
+            if term and term.lower() not in {t["term"].lower() for t in terms}:
+                terms.append({"term": term, "matches": 0, "files": 0, "hits": []})
+    files = 0
+    for path, text in text_files(root):
+        files += 1
+        low = text.lower()
+        for t in terms:
+            needle = t["term"].lower()
+            if needle not in low:
+                continue
+            t["files"] += 1
+            for n, line in enumerate(text.splitlines(), 1):
+                if needle in line.lower():
+                    t["matches"] += 1
+                    if len(t["hits"]) < SAMPLE_HITS:
+                        t["hits"].append({"path": path.relative_to(root).as_posix(),
+                                          "line": n, "text": line.strip()[:200]})
+    return terms, files
+
+
 def check_answer(raw: dict, root: Path) -> dict:
-    """Keep each answer line that has at least one citation that holds up."""
+    """Keep each answer line that has at least one citation that holds up.
+
+    A "no" rests on the searches, not on citations: each search is re-run here,
+    and a "no" with no searches becomes "not_in_code".
+    """
     kept, dropped = [], []
     for line in raw.get("lines") or []:
         text = norm(str(line.get("text", "")))
@@ -75,6 +122,11 @@ def check_answer(raw: dict, root: Path) -> dict:
         else:
             dropped.append({"text": text, "reasons": reasons or ["no citation"]})
     verdict = raw.get("verdict", "not_in_code")
-    if not kept:
+    searched, files = recount_searches(raw.get("searched"), root)
+    if verdict == "no":
+        if not searched:
+            verdict = "not_in_code"
+    elif not kept:
         verdict = "not_in_code"
-    return {"verdict": verdict, "lines": kept, "dropped": dropped}
+    return {"verdict": verdict, "lines": kept, "dropped": dropped,
+            "searched": searched, "files_searched": files}

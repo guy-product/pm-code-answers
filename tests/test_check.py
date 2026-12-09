@@ -19,7 +19,7 @@ def cite(path="src/roles.js", start=6, end=8, quote="return role === ROLES.admin
     return {"path": path, "start_line": start, "end_line": end, "quote": quote}
 
 
-class CheckTest(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name) / "repo"
@@ -34,6 +34,8 @@ class CheckTest(unittest.TestCase):
     def run_check(self, *cites, verdict="yes"):
         return check_answer({"verdict": verdict, "lines": [{"text": "Only admins can export.", "citations": list(cites)}]}, self.root)
 
+
+class CheckTest(Base):
     def test_good_citation_kept_with_snippet(self):
         out = self.run_check(cite())
         self.assertEqual(out["verdict"], "yes")
@@ -76,6 +78,43 @@ class CheckTest(unittest.TestCase):
 
     def test_windows_and_dot_paths(self):
         self.assertEqual(len(self.run_check(cite(path=".\\src\\roles.js"))["lines"]), 1)
+
+
+class NoAnswerTest(Base):
+    def no(self, searched, lines=()):
+        return check_answer({"verdict": "no", "lines": list(lines), "searched": searched}, self.root)
+
+    def test_no_with_searches_and_no_lines_stays_no(self):
+        out = self.no([{"term": "SMS", "looking_for": "text messages"}])
+        self.assertEqual(out["verdict"], "no")
+        self.assertEqual(out["searched"][0]["matches"], 0)
+        self.assertGreater(out["files_searched"], 0)
+
+    def test_no_without_searches_becomes_not_in_code(self):
+        self.assertEqual(self.no([])["verdict"], "not_in_code")
+
+    def test_searches_are_recounted_not_trusted(self):
+        out = self.no([{"term": "view-only", "looking_for": "a read-only role"}])
+        t = out["searched"][0]
+        self.assertEqual((t["matches"], t["files"]), (1, 1))
+        self.assertEqual(t["hits"][0], {"path": "src/roles.js", "line": 3, "text": "viewer: 'view-only',"})
+
+    def test_search_ignores_case_and_repeats(self):
+        out = self.no([{"term": "canexport", "looking_for": ""}, {"term": "CanExport", "looking_for": ""}])
+        self.assertEqual(len(out["searched"]), 1)
+        self.assertEqual(out["searched"][0]["matches"], 1)
+
+    def test_bundled_terms_are_split(self):
+        out = self.no([{"term": "twilio / view-only or SMS", "looking_for": ""}])
+        self.assertEqual([(t["term"], t["matches"]) for t in out["searched"]],
+                         [("twilio", 0), ("view-only", 1), ("SMS", 0)])
+
+    def test_unrelated_citation_on_a_no_still_checked(self):
+        out = self.no([{"term": "SMS", "looking_for": ""}],
+                      [{"text": "Made up.", "citations": [cite(quote="sendSms(user)")]}])
+        self.assertEqual(out["verdict"], "no")
+        self.assertEqual(out["lines"], [])
+        self.assertEqual(len(out["dropped"]), 1)
 
 
 if __name__ == "__main__":
