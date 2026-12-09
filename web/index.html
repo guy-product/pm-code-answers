@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask the code</title>
+<style>
+  :root { --bg:#fafaf8; --card:#fff; --ink:#1d1d1f; --soft:#6b6b70; --line:#e4e4e0; --accent:#2f5fd0;
+          --yes:#1f7a45; --no:#b3261e; --partly:#9a6700; --none:#6b6b70; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:48px 20px 80px; }
+  h1 { font-size:28px; margin:0 0 4px; text-align:center; }
+  .repo { text-align:center; color:var(--soft); margin-bottom:24px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; font:inherit; padding:14px 16px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+  input:focus { outline:2px solid var(--accent); border-color:transparent; }
+  button { font:inherit; padding:0 20px; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  #status { min-height:24px; margin:10px 2px 18px; color:var(--soft); }
+  #status.err { color:var(--no); }
+  details { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  summary { cursor:pointer; padding:14px 16px; display:flex; gap:10px; align-items:center; list-style:none; }
+  summary::-webkit-details-marker { display:none; }
+  .q { flex:1; font-weight:600; }
+  .pill { font-size:13px; font-weight:600; padding:2px 10px; border-radius:99px; color:#fff; }
+  .yes { background:var(--yes); } .no { background:var(--no); } .partly { background:var(--partly); } .not_in_code { background:var(--none); }
+  .old { font-size:13px; color:var(--partly); }
+  .body { padding:0 16px 14px; }
+  ul { margin:0; padding-left:20px; }
+  li { margin:6px 0; }
+  .cite { display:inline-block; margin:2px 6px 0 0; font:13px ui-monospace, Consolas, monospace; color:var(--accent); cursor:pointer; background:none; padding:0; }
+  pre { background:#f3f3ef; border-radius:8px; padding:10px 12px; overflow:auto; font-size:13px; margin:6px 0; }
+  .meta { color:var(--soft); font-size:13px; margin-top:10px; }
+  .none { color:var(--soft); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask the code</h1>
+  <div class="repo" id="repo"></div>
+  <form id="ask">
+    <input id="question" autocomplete="off" placeholder="Does the product let an admin restrict who can export data?">
+    <button id="go">Ask</button>
+  </form>
+  <div id="status"></div>
+  <div id="list"></div>
+</main>
+<script>
+const VERDICT = { yes: "Yes", no: "No", partly: "Partly", not_in_code: "Not in the code" };
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+function card(rec, open) {
+  const d = el("details"); d.open = open;
+  const s = el("summary");
+  s.append(el("span", "q", rec.question), el("span", "pill " + rec.verdict, VERDICT[rec.verdict] || rec.verdict));
+  if (rec.stale) s.append(el("span", "old", "Code has changed since"));
+  d.append(s);
+  const b = el("div", "body");
+  if (!rec.lines.length) b.append(el("div", "none", "Not in the code."));
+  const ul = el("ul");
+  for (const line of rec.lines) {
+    const li = el("li", null, line.text); li.append(el("br"));
+    for (const c of line.citations) {
+      const range = c.start_line === c.end_line ? c.start_line : c.start_line + "-" + c.end_line;
+      const btn = el("button", "cite", c.path + ":" + range); btn.type = "button";
+      const pre = el("pre", null, c.snippet); pre.hidden = true;
+      btn.onclick = () => { pre.hidden = !pre.hidden; };
+      li.append(btn, pre);
+    }
+    ul.append(li);
+  }
+  b.append(ul);
+  b.append(el("div", "meta", "Commit " + rec.sha.slice(0, 7) + " · " + rec.asked_at.replace("T", " ").slice(0, 16) + " UTC"));
+  d.append(b);
+  return d;
+}
+
+async function load() {
+  const r = await fetch("/api/answers"); const data = await r.json();
+  document.getElementById("repo").textContent = data.repo + " at commit " + data.sha.slice(0, 7);
+  const list = document.getElementById("list"); list.replaceChildren();
+  data.answers.forEach((rec, i) => list.append(card(rec, i === 0)));
+}
+
+document.getElementById("ask").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = document.getElementById("question"), go = document.getElementById("go"), st = document.getElementById("status");
+  if (!q.value.trim()) return;
+  go.disabled = true; st.className = ""; st.textContent = "Reading the code, this takes a minute or two";
+  try {
+    const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q.value }) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Something went wrong");
+    st.textContent = ""; q.value = ""; await load();
+  } catch (err) { st.className = "err"; st.textContent = err.message; }
+  finally { go.disabled = false; }
+};
+load();
+</script>
+</body>
+</html>
