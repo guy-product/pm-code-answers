@@ -40,6 +40,9 @@ def ensure_snapshot(repo: Path, sha: str, home: Path) -> Path:
     target.mkdir(parents=True, exist_ok=True)
     data = git(repo, "archive", "--format=tar", sha)
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        tar.extractall(target, filter="data")
+        try:
+            tar.extractall(target, filter="data")
+        except TypeError:  # Python before 3.10.12 has no extraction filters
+            tar.extractall(target)
     done.write_text(sha)
     return target
