@@ -56,7 +56,7 @@ python3 -m pm_code_answers --repo /path/to/repo "Can a viewer turn a flag on in 
 4. For a "no", the check runs each listed search over every text file and counts the matches; a "no" with no searches becomes "Not in the code"
 5. The answer is saved with its commit, so later visits show it and flag it once the code moves on
 
-Copies and answers live in `D:\pm-code-answers` on Windows when a D: drive exists, else `~/.pm-code-answers`. Set `PM_CODE_ANSWERS_HOME` to choose.
+Copies and answers live in `~/.pm-code-answers`. Set `PM_CODE_ANSWERS_HOME` to keep them somewhere else, such as a bigger drive.
 
 ## Tests
 

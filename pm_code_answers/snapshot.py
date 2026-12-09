@@ -12,8 +12,6 @@ def default_home() -> Path:
     env = os.environ.get("PM_CODE_ANSWERS_HOME")
     if env:
         return Path(env)
-    if os.name == "nt" and Path("D:/").exists():
-        return Path("D:/pm-code-answers")
     return Path.home() / ".pm-code-answers"
 
 
