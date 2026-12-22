@@ -6,7 +6,8 @@ questions.json: [{"id": 1, "question": "...", "expected_verdict": "yes|no|partly
                   "must_mention": ["facts a right answer contains"]}, ...]
 must_mention is not part of the score: it is copied to the results, to read next to the answer.
 Questions run one at a time. Results are written after each one, and a rerun skips
-the ids already in --out, so a stopped run picks up where it left off.
+the ids already answered in --out, so a stopped run picks up where it left off.
+Questions that ended in an error are asked again, which calls Claude again for each.
 """
 
 import argparse
@@ -42,7 +43,8 @@ def main() -> int:
     questions = json.loads(Path(a.questions).read_text(encoding="utf-8"))
     out = Path(a.out)
     results = json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
-    done = {r["id"] for r in results}
+    done = {r["id"] for r in results if not r.get("error")}
+    failed = {r["id"]: i for i, r in enumerate(results) if r.get("error")}
     for q in questions:
         if q["id"] in done:
             continue
@@ -50,9 +52,13 @@ def main() -> int:
             rec = ask(a.repo, q["question"], a.commit)
         except Exception as e:  # keep going; the error is part of the score
             rec = {"verdict": "error", "lines": [], "dropped": [], "searched": [], "error": str(e)}
-        results.append({**rec, "answer_id": rec.get("id"), "id": q["id"],
-                        "question": q["question"], "expected_verdict": q["expected_verdict"],
-                        "must_mention": q.get("must_mention", [])})
+        row = {**rec, "answer_id": rec.get("id"), "id": q["id"],
+               "question": q["question"], "expected_verdict": q["expected_verdict"],
+               "must_mention": q.get("must_mention", [])}
+        if q["id"] in failed:
+            results[failed.pop(q["id"])] = row
+        else:
+            results.append(row)
         out.write_text(json.dumps(results, indent=2), encoding="utf-8")
         print(f"{q['id']:>3}  expected {q['expected_verdict']:<7} got {rec['verdict']:<11} {q['question'][:70]}",
               flush=True)
