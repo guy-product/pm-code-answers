@@ -8,6 +8,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from pm_code_answers import utf8_output
 from pm_code_answers.ask import ask, list_answers
 from pm_code_answers.snapshot import resolve_sha
 
@@ -27,7 +28,16 @@ def make_handler(repo: Path, ref: str):
         def send_json(self, code: int, obj):
             self.send(code, json.dumps(obj).encode())
 
+        def from_this_page(self) -> bool:
+            """False for a request another website made, directly or under a name it points here."""
+            host = self.headers.get("Host", "")
+            origin = self.headers.get("Origin")
+            return (host.rsplit(":", 1)[0].lower() in ("127.0.0.1", "localhost")
+                    and origin in (None, f"http://{host}"))
+
         def do_GET(self):
+            if not self.from_this_page():
+                return self.send_json(403, {"error": "Open this page at 127.0.0.1 or localhost"})
             if self.path in ("/", "/index.html"):
                 return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
             if self.path == "/api/answers":
@@ -43,7 +53,10 @@ def make_handler(repo: Path, ref: str):
                 return self.send_json(404, {"error": "not found"})
             try:
                 length = int(self.headers.get("Content-Length", 0))
-                question = str(json.loads(self.rfile.read(length) or b"{}").get("question", "")).strip()
+                body = self.rfile.read(length)
+                if not self.from_this_page() or self.headers.get_content_type() != "application/json":
+                    return self.send_json(403, {"error": "Questions are taken as JSON from this page only"})
+                question = str(json.loads(body or b"{}").get("question", "")).strip()
             except (ValueError, json.JSONDecodeError):
                 return self.send_json(400, {"error": "bad request"})
             if not question:
@@ -71,6 +84,8 @@ class Server(ThreadingHTTPServer):
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):  # Windows lets two servers share a port without it
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:  # there a busy port still fails, and a restart does not wait for old connections to clear
+            self.allow_reuse_address = True
         super().server_bind()
 
 
@@ -80,6 +95,7 @@ def main():
     p.add_argument("--commit", default="HEAD", help="branch, tag or commit to answer from")
     p.add_argument("--port", type=int, default=8780)
     a = p.parse_args()
+    utf8_output()
     repo = Path(a.repo).resolve()
     try:
         sha = resolve_sha(repo, a.commit)
