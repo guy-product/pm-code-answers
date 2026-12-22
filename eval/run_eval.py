@@ -27,7 +27,7 @@ def summarize(results: list[dict]) -> dict:
                 or {r["verdict"], r["expected_verdict"]} == {"yes", "partly"} for r in results)
     lines = sum(len(r["lines"]) for r in results)
     dropped = sum(len(r["dropped"]) for r in results)
-    errors = sum(1 for r in results if r.get("error"))
+    errors = sum(1 for r in results if r["verdict"] == "error")
     return {"questions": n, "verdict_exact": exact, "verdict_yes_or_partly_close": close,
             "lines_kept": lines, "lines_dropped": dropped, "errors": errors}
 

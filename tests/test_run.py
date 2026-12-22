@@ -118,7 +118,7 @@ import run_eval as m
 def ask(repo, question, commit):
     print("asked", question)
     if question in {failing!r}:
-        raise RuntimeError("usage limit")
+        raise RuntimeError("usage limit" if question == "q1" else "")  # an error can come with no text
     return {{"verdict": "yes", "lines": [], "dropped": []}}
 m.ask = ask
 sys.exit(m.main())
