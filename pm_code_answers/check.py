@@ -13,6 +13,21 @@ def norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def split_lines(text: str) -> list[str]:
+    """Lines as editors and grep count them: str.splitlines also breaks on form feeds and U+2028."""
+    lines = re.split(r"\r\n|\r|\n", text)
+    return lines if lines[-1] else lines[:-1]
+
+
+def quote_span(lines: list[str], lo: int, hi: int, quote: str) -> tuple[int, int]:
+    """The lines the quote sits on, given that it is somewhere in lo..hi."""
+    while quote in norm("\n".join(lines[lo:hi])):
+        lo += 1
+    while quote in norm("\n".join(lines[lo - 1:hi - 1])):
+        hi -= 1
+    return lo, hi
+
+
 def safe_path(root: Path, raw: str) -> Path | None:
     rel = raw.strip().replace("\\", "/")
     while rel.startswith("./"):
@@ -36,9 +51,11 @@ def check_citation(root: Path, cite: dict) -> tuple[dict | None, str]:
         start, end = int(cite.get("start_line", 0)), int(cite.get("end_line", 0))
     except (TypeError, ValueError):
         return None, "bad line numbers"
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if not (1 <= start <= end <= len(lines)) or end - start + 1 > MAX_SPAN:
+    lines = split_lines(path.read_text(encoding="utf-8", errors="replace"))
+    if not (1 <= start <= end <= len(lines)):
         return None, "lines out of range"
+    if end - start + 1 > MAX_SPAN:
+        return None, f"more than {MAX_SPAN} lines cited"
     quote = norm(str(cite.get("quote", "")))
     if len(quote) < MIN_QUOTE:
         return None, "quote too short"
@@ -46,17 +63,27 @@ def check_citation(root: Path, cite: dict) -> tuple[dict | None, str]:
     if quote not in norm("\n".join(lines[lo - 1:hi])):
         return None, "quote not at those lines"
     rel = path.relative_to(root.resolve()).as_posix()
-    snippet_end = min(end, start + SNIPPET_MAX - 1)
+    first, last = start, min(end, start + SNIPPET_MAX - 1)
+    if quote not in norm("\n".join(lines[first - 1:last])):  # past the cut, or just outside the range
+        inside = quote in norm("\n".join(lines[start - 1:end]))
+        q_start, q_end = quote_span(lines, *((start, end) if inside else (lo, hi)), quote)
+        start, end = min(start, q_start), max(end, q_end)
+        last = min(end, max(q_end, start + SNIPPET_MAX - 1))
+        first = max(start, min(q_start, last - SNIPPET_MAX + 1))
+    snippet = lines[first - 1:last]
+    if first > start:
+        snippet.insert(0, "...")
+    if last < end:
+        snippet.append("...")
     return {
         "path": rel,
         "start_line": start,
         "end_line": end,
         "quote": quote,
-        "snippet": "\n".join(lines[start - 1:snippet_end]),
+        "snippet": "\n".join(snippet),
     }, ""
 
 
-MAX_FILE = 1_000_000  # bytes; larger files are skipped by the search recount
 SAMPLE_HITS = 5
 MIN_TERM = 3          # shorter search terms match everything and prove nothing
 
@@ -65,11 +92,11 @@ def text_files(root: Path):
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.name == ".pm-code-answers-complete":
             continue
-        if path.stat().st_size > MAX_FILE:
-            continue
-        data = path.read_bytes()
-        if b"\0" in data[:8000]:
-            continue
+        with path.open("rb") as f:
+            data = f.read(8000)
+            if b"\0" in data:
+                continue
+            data += f.read()
         yield path, data.decode("utf-8", errors="replace")
 
 
@@ -91,7 +118,7 @@ def recount_searches(searched: list, root: Path) -> tuple[list[dict], int]:
             if needle not in low:
                 continue
             t["files"] += 1
-            for n, line in enumerate(text.splitlines(), 1):
+            for n, line in enumerate(split_lines(text), 1):
                 if needle in line.lower():
                     t["matches"] += 1
                     if len(t["hits"]) < SAMPLE_HITS:
