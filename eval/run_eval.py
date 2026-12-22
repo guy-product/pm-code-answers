@@ -4,6 +4,7 @@ py -3 eval/run_eval.py --repo PATH --questions questions.json --out results.json
 
 questions.json: [{"id": 1, "question": "...", "expected_verdict": "yes|no|partly",
                   "must_mention": ["facts a right answer contains"]}, ...]
+must_mention is not part of the score: it is copied to the results, to read next to the answer.
 Questions run one at a time. Results are written after each one, and a rerun skips
 the ids already in --out, so a stopped run picks up where it left off.
 """
