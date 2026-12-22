@@ -25,8 +25,8 @@ How to answer:
 - Workarounds: when there is no built-in feature but a general one could be made to do it (for example a generic webhook), the verdict is no; one line may name the workaround.
 - lines: 1 to 6 short lines in plain words. Say what the product does and what a user sees or can set, never how the code works.
 - Use names a user sees in the product (pages, settings, roles, integrations). No function, class or variable names unless the user sees them too.
-- Every line needs at least one citation: the file path relative to the current folder, the start and end line, and a quote copied exactly from those lines (one line of code is enough).
-- A line you cannot cite does not go in. If nothing can be cited, give verdict not_in_code and no lines.
+- Every line needs at least one citation: the file path relative to the current folder, the start and end line (80 lines at most), and a quote copied exactly from those lines (one line of code is enough).
+- A line you cannot cite does not go in. If nothing can be cited and the feature is not simply missing (a no, see below), give verdict not_in_code and no lines.
 
 When the answer is no, there are two kinds:
 - The code blocks it (a rule, a permission, a limit): cite that code in the lines, like any answer. Leave searched empty.
@@ -93,9 +93,45 @@ def claude_bin() -> str:
     raise RuntimeError("Claude Code not found: install it or set PM_CODE_ANSWERS_CLAUDE")
 
 
+def launcher(found: str) -> list[str]:
+    """The command that starts Claude Code, never through a batch file.
+
+    cmd.exe cuts the arguments at the first newline and runs commands it finds in them, so
+    npm's claude.cmd is read for the program it starts and that program is run directly.
+    """
+    path = Path(found)
+    if path.suffix.lower() not in (".cmd", ".bat"):
+        return [found]
+    starts = re.findall(r'"%(?:~dp0|dp0%)[\\/]*([^"%]+\.(?:exe|[cm]?js))"\s+%\*',
+                        path.read_text(encoding="utf-8", errors="replace"), re.IGNORECASE)
+    target = path.parent / starts[-1].replace("\\", "/") if starts else None
+    if target and target.is_file():
+        if target.suffix.lower() == ".exe":
+            return [str(target)]
+        beside = path.parent / "node.exe"
+        node = str(beside) if beside.is_file() else shutil.which("node")
+        if node and Path(node).suffix.lower() not in (".cmd", ".bat"):
+            return [node, str(target)]
+    raise RuntimeError(f"{found} is a batch file this tool cannot run safely: "
+                       "set PM_CODE_ANSWERS_CLAUDE to claude.exe")
+
+
+def run_process(cmd: list[str], cwd: Path, timeout: int) -> tuple[str, str]:
+    """Run to the end and return stdout and stderr; on a timeout nothing is left running."""
+    with subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          encoding="utf-8", errors="replace") as proc:
+        try:
+            return proc.communicate(timeout=timeout)
+        except BaseException:
+            if os.name == "nt":  # kill() stops one process; its children would keep the pipes open
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+            proc.kill()
+            raise
+
+
 def run_claude(question: str, cwd: Path, model: str, timeout: int) -> dict:
     cmd = [
-        claude_bin(), "-p", question,
+        *launcher(claude_bin()), "-p", question,
         "--model", model,
         "--tools", "Read,Grep,Glob",
         "--setting-sources", "",
@@ -106,16 +142,15 @@ def run_claude(question: str, cwd: Path, model: str, timeout: int) -> dict:
         "--json-schema", json.dumps(SCHEMA),
     ]
     try:
-        out = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout,
-                             encoding="utf-8", errors="replace")
+        stdout, stderr = run_process(cmd, cwd, timeout)
     except FileNotFoundError:
         raise RuntimeError(f"Could not start Claude Code at {cmd[0]}")
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"No answer after {timeout} seconds; try a narrower question")
     try:
-        data = json.loads(out.stdout)
+        data = json.loads(stdout)
     except json.JSONDecodeError:
-        raise RuntimeError(f"Claude gave no answer: {(out.stderr or out.stdout).strip()[:300]}")
+        raise RuntimeError(f"Claude gave no answer: {(stderr or stdout).strip()[:300]}")
     if data.get("is_error") or data.get("structured_output") is None:
         raise RuntimeError(f"Claude stopped: {data.get('subtype')} {str(data.get('result'))[:300]}")
     return data["structured_output"]
