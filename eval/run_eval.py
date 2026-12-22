@@ -43,8 +43,8 @@ def main() -> int:
     questions = json.loads(Path(a.questions).read_text(encoding="utf-8"))
     out = Path(a.out)
     results = json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
-    done = {r["id"] for r in results if not r.get("error")}
-    failed = {r["id"]: i for i, r in enumerate(results) if r.get("error")}
+    done = {r["id"] for r in results if r["verdict"] != "error"}
+    failed = {r["id"]: i for i, r in enumerate(results) if r["verdict"] == "error"}
     for q in questions:
         if q["id"] in done:
             continue
