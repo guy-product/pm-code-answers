@@ -1,10 +1,11 @@
 """Pin a repo to one commit: a read-only copy of its files at that commit."""
 
 import hashlib
-import io
 import os
+import posixpath
+import shutil
 import subprocess
-import tarfile
+import tempfile
 from pathlib import Path
 
 
@@ -15,8 +16,8 @@ def default_home() -> Path:
     return Path.home() / ".pm-code-answers"
 
 
-def git(repo: Path, *args: str) -> bytes:
-    out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
+def git(repo: Path, *args: str, env: dict | None = None) -> bytes:
+    out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, env=env)
     if out.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {out.stderr.decode(errors='replace').strip()}")
     return out.stdout
@@ -42,17 +43,38 @@ def repo_key(repo: Path) -> str:
 
 
 def ensure_snapshot(repo: Path, sha: str, home: Path) -> Path:
-    """Extract the tracked files at `sha` once; later calls reuse the copy."""
-    target = home / "snapshots" / repo_key(repo) / sha
+    """Copy the tracked files at `sha` once; later calls reuse the copy.
+
+    A checkout through a throwaway index, not `git archive`, which leaves out export-ignore files.
+    Links are written as plain files, so none can lead out of the copy.
+    """
+    target = home.resolve() / "snapshots" / repo_key(repo) / sha
     done = target / ".pm-code-answers-complete"
-    if done.exists():
-        return target
-    target.mkdir(parents=True, exist_ok=True)
-    data = git(repo, "archive", "--format=tar", sha)
-    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        try:
-            tar.extractall(target, filter="data")
-        except TypeError:  # Python before 3.10.12 has no extraction filters
-            tar.extractall(target)
-    done.write_text(sha)
-    return target
+    complete = f"{sha} checkout"  # copies made by git archive hold only the sha and are made again
+    prefix = git(repo, "rev-parse", "--show-prefix").decode().strip()  # set when repo is a subfolder
+    root = target / prefix
+    if done.exists() and done.read_text() == complete:
+        return root
+    entries = [e.split("\t", 1) for e in
+               git(repo, "ls-tree", "-r", "-z", sha).decode(errors="surrogateescape").split("\0") if e]
+    if prefix and not entries:
+        raise RuntimeError(f"{prefix} has no files at commit {sha[:7]}")
+    root.mkdir(parents=True, exist_ok=True)
+    git_dir = git(repo, "rev-parse", "--absolute-git-dir").decode().strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        tree = [f"--git-dir={git_dir}", f"--work-tree={target}", "-c", "core.symlinks=false",
+                "-c", "core.sparseCheckout=false", "-c", "core.splitIndex=false"]
+        git(root, *tree, "read-tree", sha, env=env)
+        git(root, *tree, "checkout-index", "--all", "--force", env=env)
+    links = {path: git(repo, "cat-file", "blob", meta.split()[2]).decode(errors="surrogateescape")
+             for meta, path in entries if meta.startswith("120000")}
+    files = {path for meta, path in entries if meta.startswith("100")}
+    for path in links:  # a link to a file in the copy gets that file's content
+        end, hops = path, 0
+        while end in links and hops < 20:
+            end, hops = posixpath.normpath(posixpath.join(posixpath.dirname(end), links[end])), hops + 1
+        if end in files:
+            shutil.copyfile(root / end, root / path)
+    done.write_text(complete)
+    return root
