@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from pm_code_answers import utf8_output  # noqa: E402
 from pm_code_answers.ask import ask  # noqa: E402
 
 
@@ -36,6 +37,7 @@ def main() -> int:
     p.add_argument("--out", required=True)
     p.add_argument("--commit", default="HEAD")
     a = p.parse_args()
+    utf8_output()
     questions = json.loads(Path(a.questions).read_text(encoding="utf-8"))
     out = Path(a.out)
     results = json.loads(out.read_text(encoding="utf-8")) if out.exists() else []

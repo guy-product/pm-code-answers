@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 
+from . import utf8_output
 from .ask import ask
 
 
@@ -14,9 +15,10 @@ def main() -> int:
     p.add_argument("--commit", default="HEAD")
     p.add_argument("--json", action="store_true", help="print the saved record")
     a = p.parse_args()
+    utf8_output()
     try:
         rec = ask(a.repo, a.question, a.commit)
-    except RuntimeError as e:
+    except (RuntimeError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     if a.json:
