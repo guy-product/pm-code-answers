@@ -67,7 +67,7 @@ Write questions you already know the answers to, then run them all:
 python3 eval/run_eval.py --repo /path/to/repo --questions questions.json --out results.json
 ```
 
-Each question is `{"id": 1, "question": "...", "expected_verdict": "yes", "must_mention": ["..."]}`, with `yes`, `no` or `partly`. The score compares verdicts only: `must_mention` is copied to the results for you to check by hand. Results are saved after every question, and a rerun skips the ones already done.
+Each question is `{"id": 1, "question": "...", "expected_verdict": "yes", "must_mention": ["..."]}`, with `yes`, `no` or `partly`. The score compares verdicts only: `must_mention` is copied to the results for you to check by hand. Results are saved after every question, and a rerun skips the ones already answered. Questions that ended in an error are asked again, which calls Claude again for each.
 
 ## Tests
 

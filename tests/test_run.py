@@ -103,6 +103,38 @@ sys.exit(m.main())
         self.assertEqual(out.count("Is \u2192 there?"), 2)
         self.assertIn('"verdict_exact": 2', out)
 
+    def test_eval_rerun_asks_only_what_failed_or_is_new(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            questions, out = Path(tmp) / "q.json", Path(tmp) / "out.json"
+            args = ("--repo", ".", "--questions", str(questions), "--out", str(out))
+
+            def run(ids, failing):
+                questions.write_text(json.dumps([{"id": i, "question": f"q{i}", "expected_verdict": "yes"}
+                                                 for i in ids]))
+                return self.run_piped(f"""
+import sys
+sys.path.insert(0, "eval")
+import run_eval as m
+def ask(repo, question, commit):
+    print("asked", question)
+    if question in {failing!r}:
+        raise RuntimeError("usage limit")
+    return {{"verdict": "yes", "lines": [], "dropped": []}}
+m.ask = ask
+sys.exit(m.main())
+""", *args)
+
+            self.assertIn('"errors": 2', run((1, 2, 3), ["q1", "q3"]))
+            again = run((1, 2, 3, 4), ["q3"])
+            self.assertEqual([line for line in again.splitlines() if line.startswith("asked")],
+                             ["asked q1", "asked q3", "asked q4"])
+            self.assertIn('"questions": 4', again)
+            self.assertIn('"verdict_exact": 3', again)
+            self.assertIn('"errors": 1', again)
+            saved = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual([(r["id"], r["verdict"]) for r in saved],
+                             [(1, "yes"), (2, "yes"), (3, "error"), (4, "yes")])
+
 
 if __name__ == "__main__":
     unittest.main()
