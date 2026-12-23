@@ -13,7 +13,7 @@ What it does for you:
 
 ## See it
 
-Asked of [pmind](https://github.com/guyproductmanagement-lab/pmind), a PM second brain for Claude Code:
+Asked of [pmind](https://github.com/guy-product/pmind), a PM second brain for Claude Code:
 
 ```text
 $ python3 -m pm_code_answers --repo pmind "Can the product send SMS text messages to customers?"
@@ -36,7 +36,7 @@ The page at `http://127.0.0.1:8780` shows the same answer. Click a file and line
 Needs Python 3.10 or later, git and Claude Code (`py -3` in place of `python3` on Windows). Run every command from the `pm-code-answers` folder.
 
 ```bash
-git clone https://github.com/guyproductmanagement-lab/pm-code-answers && cd pm-code-answers
+git clone https://github.com/guy-product/pm-code-answers && cd pm-code-answers
 python3 serve.py --repo /path/to/any/git/repo
 # open http://127.0.0.1:8780
 ```
