@@ -166,6 +166,11 @@ class NoAnswerTest(Base):
         self.assertEqual([(t["term"], t["matches"]) for t in out["searched"]],
                          [("twilio", 0), ("view-only", 1), ("SMS", 0)])
 
+    def test_no_becomes_not_in_code_when_every_search_found_something(self):
+        out = self.no([{"term": "view-only", "looking_for": "a read-only role"}],
+                      [{"text": "Made up.", "citations": [cite(quote="sendSms(user)")]}])
+        self.assertEqual((out["verdict"], out["lines"]), ("not_in_code", []))
+
     def test_unrelated_citation_on_a_no_still_checked(self):
         out = self.no([{"term": "SMS", "looking_for": ""}],
                       [{"text": "Made up.", "citations": [cite(quote="sendSms(user)")]}])
