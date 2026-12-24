@@ -131,8 +131,8 @@ def check_answer(raw: dict, root: Path) -> dict:
     """Keep each answer line that has at least one citation that holds up.
 
     A "no" rests on cited code (a rule that blocks it) or on searches that found
-    nothing (a missing feature). Each search is re-run here. A "no" with neither
-    becomes "not_in_code".
+    nothing (a missing feature). Each search is re-run here. A "no" with no
+    cited line and no search that came back empty becomes "not_in_code".
     """
     kept, dropped = [], []
     for line in raw.get("lines") or []:
@@ -153,7 +153,7 @@ def check_answer(raw: dict, root: Path) -> dict:
     verdict = raw.get("verdict", "not_in_code")
     searched, files = recount_searches(raw.get("searched"), root)
     if verdict == "no":
-        if not searched and not kept:
+        if not kept and all(t["matches"] for t in searched):
             verdict = "not_in_code"
     elif not kept:
         verdict = "not_in_code"
