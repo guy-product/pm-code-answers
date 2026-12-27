@@ -40,7 +40,10 @@ def main() -> int:
     p.add_argument("--commit", default="HEAD")
     a = p.parse_args()
     utf8_output()
-    questions = json.loads(Path(a.questions).read_text(encoding="utf-8"))
+    try:
+        questions = json.loads(Path(a.questions).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        sys.exit(f"error: {a.questions} is not a readable questions file: {e}")
     out = Path(a.out)
     results = json.loads(out.read_text(encoding="utf-8")) if out.exists() else []
     done = {r["id"] for r in results if r["verdict"] != "error"}

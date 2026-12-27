@@ -64,7 +64,8 @@ def ensure_snapshot(repo: Path, sha: str, home: Path) -> Path:
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
         tree = [f"--git-dir={git_dir}", f"--work-tree={target}", "-c", "core.symlinks=false",
-                "-c", "core.sparseCheckout=false", "-c", "core.splitIndex=false"]
+                "-c", "core.sparseCheckout=false", "-c", "core.splitIndex=false",
+                "-c", "core.longpaths=true"]  # Windows: the copy sits deeper than the repo
         git(root, *tree, "read-tree", sha, env=env)
         git(root, *tree, "checkout-index", "--all", "--force", env=env)
     links = {path: git(repo, "cat-file", "blob", meta.split()[2]).decode(errors="surrogateescape")

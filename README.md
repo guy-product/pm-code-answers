@@ -63,7 +63,7 @@ Customers ask for things your product may already do. `request_check.py` looks f
 Try it on three made-up requests and [Unleash](https://github.com/Unleash/unleash), an open-source feature flag product:
 
 ```bash
-git clone https://github.com/Unleash/unleash ../unleash
+git clone -c core.longpaths=true https://github.com/Unleash/unleash ../unleash
 python3 request_check.py plan examples/requests.json
 python3 request_check.py run requests.plan.json --repo ../unleash
 ```

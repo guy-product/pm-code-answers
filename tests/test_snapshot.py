@@ -1,7 +1,9 @@
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pm_code_answers.snapshot import ensure_snapshot, resolve_sha
 
@@ -67,6 +69,14 @@ class SnapshotTest(unittest.TestCase):
         self.add("top.txt", "top\n")
         self.add("app/a.txt", "a\n")
         self.assertEqual(self.files(self.snap(self.repo / "app")), {"a.txt": "a\n"})
+
+    def test_a_path_past_260_characters_is_copied(self):
+        path = "/".join(["d" * 40] * 6) + "/a.txt"  # tracked by its blob: the repo's own folder need not hold it
+        self.git("update-index", "--add", "--cacheinfo", f"100644,{self.git('hash-object', '-w', '--stdin', stdin=b'a')},{path}")
+        with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}):
+            root = self.snap()
+        listed = subprocess.run(["git", "-c", "core.longpaths=true", "ls-files", "-o"], cwd=root, capture_output=True, text=True)
+        self.assertTrue(os.path.exists(("\\\\?\\" if os.name == "nt" else "") + str((root / path).resolve())), listed.stderr)
 
     def test_a_bare_repo_works(self):
         self.add("a.txt", "a\n")

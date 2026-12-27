@@ -16,6 +16,8 @@ class StaleTest(unittest.TestCase):
             d = answers_dir(repo, home)
             for i, sha in enumerate(["aaa", "bbb"]):
                 (d / f"2026120{i}-q.json").write_text(json.dumps({"sha": sha, "question": "q"}))
+            (d / "20261209-cut.json").write_text('{"sha": ')
+            (d / "20261208-odd.json").write_text("{}")
             marks = {a["sha"]: a["stale"] for a in list_answers(repo, "bbb", home)}
             self.assertEqual(marks, {"aaa": True, "bbb": False})
 

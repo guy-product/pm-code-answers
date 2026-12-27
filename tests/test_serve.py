@@ -26,9 +26,9 @@ class RequestTest(unittest.TestCase):
         self.server.shutdown()
         self.server.server_close()
 
-    def call(self, method, path, host, **headers):
+    def call(self, method, path, host, body=None, **headers):
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        body = json.dumps({"question": "q?"}) if method == "POST" else None
+        body = body or (json.dumps({"question": "q?"}) if method == "POST" else None)
         c.request(method, path, body, {"Host": host, **{k.replace("_", "-"): v for k, v in headers.items()}})
         status = c.getresponse().status
         c.close()
@@ -41,6 +41,10 @@ class RequestTest(unittest.TestCase):
             self.assertEqual(self.call("POST", "/api/ask", host, Origin=f"http://{host}",
                                        Content_Type="application/json"), 200)
         self.assertEqual(len(self.asked), 2)
+
+    def test_a_body_that_is_no_json_object_is_a_bad_request(self):
+        for body in ("[]", '"x"', "5", "not json"):
+            self.assertEqual(self.call("POST", "/api/ask", f"127.0.0.1:{self.port}", body, Content_Type="application/json"), 400)
 
     def test_other_websites_are_refused(self):
         host = f"127.0.0.1:{self.port}"

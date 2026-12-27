@@ -232,6 +232,17 @@ class Link(unittest.TestCase):
             with mock.patch.object(subprocess, "run", return_value=SimpleNamespace(stdout=url + "\n")):
                 self.assertEqual(rc.code_link(Path(".")), want)
 
+    def test_a_subfolder_repo_links_to_the_whole_path(self):
+        c = {"path": "roles.js", "start_line": 6, "end_line": 8}
+        data = {"link": "https://github.com/o/r", "sha": "abc"}
+        self.assertIn("/blob/abc/roles.js#L6-L8", rc.cite(c, data))
+        self.assertIn("/blob/abc/my%20app/roles.js#L6-L8", rc.cite(c, {**data, "prefix": "my app/"}))
+        with tempfile.TemporaryDirectory() as tmp:
+            sub = Path(tmp) / "my app"
+            sub.mkdir()
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            self.assertEqual((rc.code_prefix(Path(tmp)), rc.code_prefix(sub)), ("", "my app/"))
+
     def test_a_logged_out_claude_says_so_in_plain_words(self):
         tool = SimpleNamespace(launcher=lambda b: [b], claude_bin=lambda: "claude")
         out = json.dumps({"is_error": True, "duration_ms": 1, "result": "Not logged in"})

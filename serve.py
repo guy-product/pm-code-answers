@@ -57,7 +57,7 @@ def make_handler(repo: Path, ref: str):
                 if not self.from_this_page() or self.headers.get_content_type() != "application/json":
                     return self.send_json(403, {"error": "Questions are taken as JSON from this page only"})
                 question = str(json.loads(body or b"{}").get("question", "")).strip()
-            except (ValueError, json.JSONDecodeError):
+            except (ValueError, AttributeError):  # not JSON, or JSON that is no object
                 return self.send_json(400, {"error": "bad request"})
             if not question:
                 return self.send_json(400, {"error": "Ask a question first"})

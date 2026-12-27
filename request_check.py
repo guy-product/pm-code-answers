@@ -254,7 +254,7 @@ def cmd_run(a) -> None:
                 r["fit"] = old[r["id"]]["fit"]
         else:
             todo.append(r)
-    data = {"repo": repo.name, "sha": sha, "link": code_link(repo), "requests": rows}
+    data = {"repo": repo.name, "sha": sha, "link": code_link(repo), "prefix": code_prefix(repo), "requests": rows}
 
     def one(r: dict) -> dict:
         try:
@@ -290,6 +290,12 @@ def code_link(repo: Path) -> str:
     return f"https://github.com/{m.group(1)}" if m else ""
 
 
+def code_prefix(repo: Path) -> str:
+    """The folder inside the repo that --repo points at, "" at the top: a citation's path starts there."""
+    r = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], capture_output=True, encoding="utf-8", errors="replace")
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def plain(s) -> str:
     """Customer text on one line, with nothing Markdown or HTML would act on."""
     return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", " ".join(str(s).split()))
@@ -299,7 +305,7 @@ def cite(c: dict, data: dict) -> str:
     where = f"{c['path']}:{c['start_line']}"
     if not data["link"]:
         return f"`{where}`"
-    path = "/".join(re.sub(r"[^\w.~-]", lambda m: "".join(f"%{b:02X}" for b in m.group().encode()), x) for x in c["path"].split("/"))
+    path = "/".join(re.sub(r"[^\w.~-]", lambda m: "".join(f"%{b:02X}" for b in m.group().encode()), x) for x in (data.get("prefix", "") + c["path"]).split("/"))
     name = plain(f"{c['path'].split('/')[-1]}:{c['start_line']}")
     return f"[{name}]({data['link']}/blob/{data['sha']}/{path}#L{c['start_line']}-L{c['end_line']})"
 

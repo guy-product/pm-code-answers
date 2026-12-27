@@ -185,8 +185,10 @@ def ask(repo: Path, question: str, ref: str = "HEAD", home: Path | None = None,
         "seconds": round(time.time() - started),
         **checked,
     }
-    (answers_dir(repo, home) / f"{record['id']}.json").write_text(
-        json.dumps(record, indent=2), encoding="utf-8")
+    done = answers_dir(repo, home) / f"{record['id']}.json"
+    part = done.with_name(done.name + ".tmp")
+    part.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    os.replace(part, done)
     return record
 
 
@@ -194,7 +196,10 @@ def list_answers(repo: Path, current_sha: str, home: Path | None = None) -> list
     home = home or default_home()
     out = []
     for f in sorted(answers_dir(Path(repo).resolve(), home).glob("*.json"), reverse=True):
-        rec = json.loads(f.read_text(encoding="utf-8"))
-        rec["stale"] = rec["sha"] != current_sha
+        try:
+            rec = json.loads(f.read_text(encoding="utf-8"))
+            rec["stale"] = rec["sha"] != current_sha
+        except (ValueError, KeyError, TypeError):
+            continue  # cut short by a crash: the other answers still show
         out.append(rec)
     return out

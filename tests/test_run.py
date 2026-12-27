@@ -92,7 +92,7 @@ sys.exit(m.main())
         with tempfile.TemporaryDirectory() as tmp:
             questions = Path(tmp) / "q.json"
             questions.write_text(json.dumps([{"id": i, "question": "Is \u2192 there?", "expected_verdict": "yes"}
-                                             for i in (1, 2)]))
+                                             for i in (1, 2)]), encoding="utf-8-sig")  # a BOM, as Windows PowerShell writes
             out = self.run_piped("""
 import sys
 sys.path.insert(0, "eval")
