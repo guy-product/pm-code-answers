@@ -42,6 +42,17 @@ def repo_key(repo: Path) -> str:
     return f"{Path(repo).resolve().name}-{hashlib.sha1(resolved.encode()).hexdigest()[:8]}"
 
 
+def submodules(repo: Path, sha: str) -> list[str]:
+    """The folders at `sha` that are git submodules: pointers in the commit, so their code is not in the copy."""
+    tree = git(repo, "ls-tree", "-r", "-z", sha).decode(errors="replace").split("\0")
+    return [e.split("\t", 1)[1] for e in tree if e.startswith("160000 ")]
+
+
+def not_searched(folders: list[str]) -> str:
+    """The line that says so, "" when there is none."""
+    return f"Not searched: {', '.join(folders)} ({'a submodule' if len(folders) == 1 else 'submodules'})" if folders else ""
+
+
 def ensure_snapshot(repo: Path, sha: str, home: Path) -> Path:
     """Copy the tracked files at `sha` once; later calls reuse the copy.
 

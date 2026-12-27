@@ -93,6 +93,8 @@ function card(rec, open) {
     }
     sd.append(sl); b.append(sd);
   }
+  const out = rec.not_copied || [];
+  if (out.length) b.append(el("div", "meta", "Not searched: " + out.join(", ") + (out.length === 1 ? " (a submodule)" : " (submodules)")));
   b.append(el("div", "meta", "Commit " + rec.sha.slice(0, 7) + " · " + rec.asked_at.replace("T", " ").slice(0, 16) + " UTC"));
   d.append(b);
   return d;

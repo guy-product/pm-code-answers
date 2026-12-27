@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .check import check_answer
-from .snapshot import default_home, ensure_snapshot, repo_key, resolve_sha
+from .snapshot import default_home, ensure_snapshot, repo_key, resolve_sha, submodules
 
 RULES = """You answer product questions from the codebase in the current folder, for product managers, sales and support people who do not read code.
 
@@ -184,6 +184,7 @@ def ask(repo: Path, question: str, ref: str = "HEAD", home: Path | None = None,
         "sha": sha,
         "seconds": round(time.time() - started),
         **checked,
+        "not_copied": submodules(repo, sha),
     }
     done = answers_dir(repo, home) / f"{record['id']}.json"
     part = done.with_name(done.name + ".tmp")

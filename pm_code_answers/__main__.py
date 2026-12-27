@@ -6,6 +6,7 @@ import sys
 
 from . import utf8_output
 from .ask import ask
+from .snapshot import not_searched
 
 
 def main() -> int:
@@ -35,6 +36,8 @@ def main() -> int:
         for t in rec["searched"]:
             where = ", ".join(f"{h['path']}:{h['line']}" for h in t["hits"][:3])
             print(f"  {t['term']!r}: {t['matches']} matches" + (f" ({where})" if where else ""))
+    if rec.get("not_copied"):
+        print(not_searched(rec["not_copied"]))
     if rec["dropped"]:
         print(f"({len(rec['dropped'])} line(s) dropped: citation did not hold up)")
     return 0

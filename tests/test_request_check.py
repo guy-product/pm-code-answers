@@ -42,7 +42,8 @@ class Case(unittest.TestCase):
             return {**ANSWERS[question], "question": question, "sha": ref}
 
         tool = SimpleNamespace(ask=ask, claude_bin=lambda: "claude")
-        snap = SimpleNamespace(resolve_sha=lambda repo, ref: self.sha, ensure_snapshot=lambda *a: None, default_home=lambda: self.dir)
+        snap = SimpleNamespace(resolve_sha=lambda repo, ref: self.sha, ensure_snapshot=lambda *a: None, default_home=lambda: self.dir,
+                               submodules=lambda *a: [], not_searched=rc.snapshot.not_searched)
 
         self.fits: dict[str, str] = {}
 
@@ -182,6 +183,8 @@ class Run(Case):
                   "searched": [{"term": "sms", "matches": 0}]}
         row = {"id": "R01", "theme": "A", "question": "Q", "quotes": [{"text": "one"}, {"text": "two"}], "answer": answer}
         rep = rc.report_md({"repo": "r", "sha": self.sha, "link": "", "requests": [row]})
+        self.assertNotIn("Not searched", rep)
+        self.assertIn("\nNot searched: billing (a submodule)\n", rc.report_md({"repo": "r", "sha": self.sha, "link": "", "not_copied": ["billing"], "requests": [row]}))
         shown, folded = rep.split("<details>")
         self.assertIn("- What exists today: First `src/a b.ts:3`", shown)
         for x in ("Second", "sms (0)", 'Also said: "two"', "Asked of the code: Q"):

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from pm_code_answers.snapshot import ensure_snapshot, resolve_sha
+from pm_code_answers.snapshot import ensure_snapshot, not_searched, resolve_sha, submodules
 
 DONE = ".pm-code-answers-complete"
 
@@ -35,6 +35,10 @@ class SnapshotTest(unittest.TestCase):
         blob = self.git("hash-object", "-w", "--stdin", stdin=to.encode())
         self.git("update-index", "--add", "--cacheinfo", f"120000,{blob},{path}")
 
+    def commit(self):
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "x")
+        return resolve_sha(self.repo)
+
     def snap(self, repo=None):
         self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x")
         repo = repo or self.repo
@@ -52,6 +56,14 @@ class SnapshotTest(unittest.TestCase):
         files = self.files(self.snap())
         self.assertEqual(sorted(files), [".gitattributes", "docs/sms.md", "v.txt"])
         self.assertEqual(files["v.txt"], "$Format:%H$\n")
+
+    def test_a_submodule_is_named_as_not_searched(self):
+        self.add("app.txt", "x\n")
+        self.assertEqual((submodules(self.repo, self.commit()), not_searched([])), ([], ""))
+        self.git("update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},parts/billing")
+        found = submodules(self.repo, self.commit())
+        self.assertEqual(found, ["parts/billing"])
+        self.assertEqual(not_searched(found), "Not searched: parts/billing (a submodule)")
 
     def test_links_never_leave_the_copy_and_links_inside_it_work(self):
         self.add("docs/a.txt", "hello\n")

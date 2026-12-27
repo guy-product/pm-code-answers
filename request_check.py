@@ -254,7 +254,7 @@ def cmd_run(a) -> None:
                 r["fit"] = old[r["id"]]["fit"]
         else:
             todo.append(r)
-    data = {"repo": repo.name, "sha": sha, "link": code_link(repo), "prefix": code_prefix(repo), "requests": rows}
+    data = {"repo": repo.name, "sha": sha, "not_copied": snapshot.submodules(repo, sha), "link": code_link(repo), "prefix": code_prefix(repo), "requests": rows}
 
     def one(r: dict) -> dict:
         try:
@@ -312,6 +312,7 @@ def cite(c: dict, data: dict) -> str:
 
 def report_md(data: dict) -> str:
     L = ["# Request check", "", f"{len(data['requests'])} requests against {plain(data['repo'])} at commit {data['sha'][:7]}, grouped by list and in your order within each.", "",
+         *([plain(snapshot.not_searched(data["not_copied"])), ""] if data.get("not_copied") else []),
          "| List | Request | Accounts | Code |", "|---|---|---|---|"]
     for g, name, _ in GROUPS:
         for r in data["requests"]:
