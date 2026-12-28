@@ -1,9 +1,9 @@
 # pm-code-answers
 
-Ask "does the product do X?" in plain words and get a plain answer from the code. Built for product managers, sales and support people who don't read code.
+Ask "does the product do X?" and get a plain answer from the code. It's for product managers, sales and support people who don't read code.
 
 - **Shows its source.** Every line links to the file and line it came from
-- **Nothing made up.** A script drops any line whose source does not hold up
+- **Checks every line.** A script drops any line whose quote is not in the code it cites
 - **Explains a "no".** You see the rule that blocks it, or the searches that found nothing
 - **Read only.** It never changes your code
 
@@ -25,7 +25,7 @@ claude "install pm-code-answers from https://github.com/guy-product/pm-code-answ
 
 ## Check a list of customer requests
 
-Automatically aligns customer requests with your code, and says what's missing to build each feature. What to build stays your call. [How to run it, and how well it sorts](docs/request-check.md).
+Automatically aligns customer requests with your code, and says what's missing to build each feature. What to build stays your call. [How to run it, and how it scored](docs/request-check.md).
 
 ## More
 
