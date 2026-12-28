@@ -33,21 +33,9 @@ The page at `http://127.0.0.1:8780` shows the same answer. Click a file and line
 
 ## Try it
 
-Needs Python 3.10 or later, git and Claude Code (`py -3` in place of `python3` on Windows). Run every command from the `pm-code-answers` folder.
-
 ```bash
-git clone https://github.com/guy-product/pm-code-answers && cd pm-code-answers
-python3 serve.py --repo /path/to/any/git/repo
-# open http://127.0.0.1:8780
+claude "install pm-code-answers from https://github.com/guy-product/pm-code-answers using its docs/install.md"
 ```
-
-From the command line:
-
-```bash
-python3 -m pm_code_answers --repo /path/to/repo "Can a viewer turn a flag on in production?"
-```
-
-`--commit` answers from a branch, tag or commit instead of the current one.
 
 ## Check a list of customer requests
 
@@ -62,16 +50,16 @@ python3 -m pm_code_answers --repo /path/to/repo "Can a viewer turn a flag on in 
 
 Each missing piece shows its proof: the line where the product stops today, or words the tool searched for and found nowhere. A piece with neither is marked "not confirmed in the code".
 
-Try it on three made-up requests and [Unleash](https://github.com/Unleash/unleash), an open-source feature flag product:
+Try it on three made-up requests:
 
 ```bash
-git clone -c core.longpaths=true https://github.com/Unleash/unleash ../unleash
-python3 request_check.py plan examples/requests.json
-python3 request_check.py run requests.plan.json --repo ../unleash
+claude "run the request check example from https://github.com/guy-product/pm-code-answers using its docs/install.md"
 ```
 
-1. `plan` writes one question per request to `requests.plan.json`. Edit any that miss the point before you run them.
-2. `run` answers each question from the code and writes `requests.report.md`, with the missing pieces, code links, the accounts and a customer quote for each request. After a stop or an edit, a second run asks only what is new.
+On your own, from the `pm-code-answers` folder:
+
+1. `python3 request_check.py plan requests.json` writes one question per request to `requests.plan.json`. Edit any that miss the point before you run them.
+2. `python3 request_check.py run requests.plan.json --repo /path/to/repo` answers each question from the code and writes `requests.report.md`, with the missing pieces, code links, the accounts and a customer quote for each request. After a stop or an edit, a second run asks only what is new.
 
 `--top` sets how many requests to take (20 by default), `--commit` picks a branch, tag or commit, and `--jobs` sets how many questions run at once (3 by default).
 
