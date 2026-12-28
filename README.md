@@ -25,7 +25,7 @@ claude "install pm-code-answers from https://github.com/guy-product/pm-code-answ
 
 ## Check a list of customer requests
 
-Lines up your customer requests with your code and shows what's missing to build each one, with proof. What to build stays your call. [How to run it, and how well it sorts](docs/request-check.md).
+Automatically aligns customer requests with your code, and says what's missing to build each feature. What to build stays your call. [How to run it, and how well it sorts](docs/request-check.md).
 
 ## More
 
