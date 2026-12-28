@@ -51,14 +51,16 @@ python3 -m pm_code_answers --repo /path/to/repo "Can a viewer turn a flag on in 
 
 ## Check a list of customer requests
 
-Customers ask for things your product may already do. `request_check.py` looks for each top request in the code and sorts it into a list. It used to be a separate tool, request-check.
+`request_check.py` lines up your customer requests with your code. For each request it shows what the product does today, what is missing to build the rest, and what is already in the code to build on. What to build stays your call. It used to be a separate tool, request-check.
 
-| List | What the code says | What to do |
+| List | What the code shows | What you get |
 |---|---|---|
-| Build it | No | Weigh it for the roadmap |
-| Half there | Part of it, or only on a paid plan or behind a setting that is off | Finish it, or explain the plan |
-| Already there | Yes | Help customers find it |
-| Not sure | No answer held up | Ask an engineer. It is never counted as a no |
+| Not there | The product does not do it | The missing pieces, and what is there to build on |
+| Partly there | Part of it, or only on a paid plan or behind a setting that is off | The same |
+| Already there | The product does it | Where it is, and a limit customers may hit |
+| Not sure | No answer held up. It is never counted as a no | What was asked of the code |
+
+Each missing piece shows its proof: the line where the product stops today, or words the tool searched for and found nowhere. A piece with neither is marked "not confirmed in the code".
 
 Try it on three made-up requests and [Unleash](https://github.com/Unleash/unleash), an open-source feature flag product:
 
@@ -69,7 +71,7 @@ python3 request_check.py run requests.plan.json --repo ../unleash
 ```
 
 1. `plan` writes one question per request to `requests.plan.json`. Edit any that miss the point before you run them.
-2. `run` answers each question from the code and writes `requests.report.md`, with a code link, the accounts and a customer quote for each request. After a stop or an edit, a second run asks only what is new.
+2. `run` answers each question from the code and writes `requests.report.md`, with the missing pieces, code links, the accounts and a customer quote for each request. After a stop or an edit, a second run asks only what is new.
 
 `--top` sets how many requests to take (20 by default), `--commit` picks a branch, tag or commit, and `--jobs` sets how many questions run at once (3 by default).
 
@@ -80,7 +82,8 @@ Your requests come from one of two places:
 
 What to trust:
 
-- Claude compares the whole request with what the code showed and picks the list, so a yes to a narrow question can still land in Half there. The "Still missing" and "Watch out" lines come from that comparison and are not checked in the code.
+- Claude compares the whole request with what the code showed and picks the list, so a yes to a narrow question can still land in Partly there. The "Watch out" lines come from that comparison and are not checked in the code.
+- The proof shows that a piece is not there today. It does not show that the list of pieces is complete, so go over it with an engineer before you plan the work.
 - A feature can be in the code and still be off for a customer, because the tool reads code, not your live setup.
 - Your requests and quotes go to Claude. The plan, results and report stay in the folder you run it from.
 
@@ -93,7 +96,7 @@ How well it sorts, on 52 feature requests. Claude set the right answers before e
 | Uptime Kuma, never used for tuning | 12 | 10 |
 | Miniflux, never used for tuning | 10 | 7, and 7 on a repeat |
 
-No request the product already meets landed in Build it, and none it lacks landed in Already there. Most misses were half-met requests that landed in one of those two lists, so read the finding before you decide. The Unleash and first Healthchecks scores are from before that fix, which added the whole-request comparison.
+No request the product already meets landed in Not there, and none it lacks landed in Already there. Most misses were half-met requests that landed in one of those two lists, so read the finding before you decide. The Unleash and first Healthchecks scores are from before that fix, which added the whole-request comparison. The lists of missing pieces are not scored.
 
 ## How it works
 

@@ -54,7 +54,17 @@ class Case(unittest.TestCase):
             same = {"yes": "met", "partly": "part", "no": "unmet"}
             return {e["id"]: {"fit": self.fits.get(e["id"], same[e["verdict"]]), "note": "No PDF export"} for e in entries}
 
-        for name, new in (("tool", tool), ("snapshot", snap), ("ask_claude", claude), ("code_link", lambda r: "https://github.com/o/r")):
+        self.gaps: list[str] = []
+        self.gap_fails = False
+
+        def gap(root, r):
+            self.gaps.append(r["id"])
+            if self.gap_fails:
+                raise RuntimeError("No answer after 600 seconds")
+            return {"have": [{"text": "Alerts go to Slack", "citations": [CITE]}],
+                    "missing": [{"text": "A PDF file type", "citations": [CITE], "nowhere": ["pdf"]}, {"text": "A guess", "citations": [], "nowhere": []}]}
+
+        for name, new in (("tool", tool), ("find_gap", gap), ("snapshot", snap), ("ask_claude", claude), ("code_link", lambda r: "https://github.com/o/r")):
             m = mock.patch.object(rc, name, new)
             m.start()
             self.addCleanup(m.stop)
@@ -85,13 +95,13 @@ class Run(Case):
     def test_each_verdict_goes_to_its_list_in_the_order_given(self):
         code, out = self.cli("run", self.plan("Q yes", "Q partly", "Q no", "Q open"), "--repo", self.dir)
         self.assertEqual(code, 0, out)
-        self.assertIn("Build it: 1, Half there: 1, Already there: 1, Not sure: 1", out)
+        self.assertIn("Not there: 1, Partly there: 1, Already there: 1, Not sure: 1", out)
         rep = self.report()
-        self.assertIn("| Build it | T Q no | 2 | nothing found |", rep)
+        self.assertIn("| Not there | T Q no | 2 | 2 | nothing found |", rep)
         top, rep = rep.split("\n\n## ", 1)
         self.assertEqual([r.split(" | ")[1] for r in top.splitlines()[6:]], ["T Q no", "T Q partly", "T Q yes", "T Q open"])
         rep = "## " + rep
-        at = [rep.index(x) for x in ("## Build it", "T Q no", "## Half there", "T Q partly", "## Already there", "T Q yes", "## Not sure", "T Q open")]
+        at = [rep.index(x) for x in ("## Not there", "T Q no", "## Partly there", "T Q partly", "## Already there", "T Q yes", "## Not sure", "T Q open")]
         self.assertEqual(at, sorted(at))
         self.assertIn(f"https://github.com/o/r/blob/{self.sha}/src/a%20b.ts#L3-L4", rep)
         self.assertIn("No PDF export", rep)
@@ -106,9 +116,9 @@ class Run(Case):
     def test_a_rerun_asks_only_what_changed(self):
         p = self.plan("Q yes", "Q partly", "Q no")
         self.cli("run", p, "--repo", self.dir)
-        self.asked.clear(), self.batches.clear()
+        self.asked.clear(), self.batches.clear(), self.gaps.clear()
         self.cli("run", p, "--repo", self.dir)
-        self.assertEqual((self.asked, self.batches), ([], []))
+        self.assertEqual((self.asked, self.batches, self.gaps), ([], [], []))
         rows = json.loads(p.read_text(encoding="utf-8"))
         rows[0]["question"] = "Q open"
         self.write(rows, "needs.plan.json")
@@ -123,8 +133,28 @@ class Run(Case):
         self.fits = {"R01": "part", "R02": "met"}
         self.cli("run", self.plan("Q yes", "Q partly", "Q no", "Q open"), "--repo", self.dir)
         self.assertEqual([rc.group_of(r) for r in self.results()], ["half", "there", "build", "unsure"])
-        self.assertIn("Still missing: No PDF export", self.report())
+        self.assertEqual(sorted(self.gaps), ["R01", "R03"])
+        self.assertNotIn("Missing, not checked", self.report())
         self.assertIn("Watch out: No PDF export", self.report())
+
+    def test_the_report_lists_what_is_missing_with_its_proof(self):
+        self.cli("run", self.plan("Q yes", "Q no"), "--repo", self.dir)
+        rep = self.report()
+        self.assertEqual(self.gaps, ["R02"])
+        self.assertRegex(rep, r"  - A PDF file type \(\[a b\.ts:3\]\(\S+\); nowhere in the code: pdf\)")
+        self.assertIn("  - A guess (not confirmed in the code)", rep)
+        self.assertIn("- In the code to build on:\n  - Alerts go to Slack [", rep)
+
+    def test_a_failed_gap_is_said_and_asked_again(self):
+        p, self.gap_fails = self.plan("Q partly"), True
+        code, out = self.cli("run", p, "--repo", self.dir)
+        self.assertEqual(code, 1)
+        self.assertIn("1 not finished (R01)", out)
+        self.assertIn("The missing pieces were not listed: No answer after 600 seconds", self.report())
+        self.assertIn("Missing, not checked in the code: No PDF export", self.report())
+        self.gap_fails, self.asked[:] = False, []
+        self.assertEqual(self.cli("run", p, "--repo", self.dir)[0], 0)
+        self.assertEqual((self.asked, self.gaps), ([], ["R01", "R01"]))
 
     def test_without_the_comparison_the_verdict_picks_the_list(self):
         with mock.patch.object(rc, "ask_claude", side_effect=rc.Problem("down")):
@@ -148,9 +178,9 @@ class Run(Case):
         self.fail = {"Q no"}
         code, out = self.cli("run", p, "--repo", self.dir)
         self.assertEqual(code, 1)
-        self.assertIn("1 not answered (R02)", out)
+        self.assertIn("1 not finished (R02)", out)
         self.assertIn("## Not sure (1)", self.report())
-        self.assertNotIn("## Build it", self.report())
+        self.assertNotIn("## Not there", self.report())
         self.fail, self.asked[:] = set(), []
         self.assertEqual(self.cli("run", p, "--repo", self.dir)[0], 0)
         self.assertEqual(self.asked, ["Q no"])
@@ -226,6 +256,20 @@ class Plan(Case):
         self.assertEqual([q["text"] for q in rows[0]["quotes"]], ["r1", "r3"])
         self.assertEqual((rows[0]["summary"], rows[1]["summary"]), ("note", "s"))
         self.assertIn("run pm-voice's build", self.cli("plan", self.dir)[1])
+
+
+class Gap(unittest.TestCase):
+    def test_each_line_is_checked_against_the_code(self):
+        good = {"path": "a.js", "start_line": 1, "end_line": 1, "quote": "channels = [slack]"}
+        bad = {**good, "quote": "channels = [sms]"}
+        raw = {"have": [{"text": "Slack", "citations": [good]}, {"text": "Made up", "citations": [bad]}],
+               "missing": [{"text": "Texts", "citations": [bad], "searched": ["twilio", "slack"]}, {"text": "List", "citations": [good], "searched": []}]}
+        row = {"theme": "SMS", "summary": "", "quotes": [], "answer": {"lines": []}}
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(rc.tool, "run_claude", return_value=raw):
+            (Path(tmp) / "a.js").write_text("channels = [slack]\n", encoding="utf-8")
+            gap = rc.find_gap(Path(tmp), row)
+        self.assertEqual([x["text"] for x in gap["have"]], ["Slack"])
+        self.assertEqual([(len(x["citations"]), x["nowhere"]) for x in gap["missing"]], [(0, ["twilio"]), (1, [])])
 
 
 class Link(unittest.TestCase):

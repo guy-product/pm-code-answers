@@ -129,7 +129,7 @@ def run_process(cmd: list[str], cwd: Path, timeout: int) -> tuple[str, str]:
             raise
 
 
-def run_claude(question: str, cwd: Path, model: str, timeout: int) -> dict:
+def run_claude(question: str, cwd: Path, model: str, timeout: int, rules: str = RULES, schema: dict = SCHEMA) -> dict:
     cmd = [
         *launcher(claude_bin()), "-p", question,
         "--model", model,
@@ -137,9 +137,9 @@ def run_claude(question: str, cwd: Path, model: str, timeout: int) -> dict:
         "--setting-sources", "",
         "--strict-mcp-config",
         "--no-session-persistence",
-        "--append-system-prompt", RULES,
+        "--append-system-prompt", rules,
         "--output-format", "json",
-        "--json-schema", json.dumps(SCHEMA),
+        "--json-schema", json.dumps(schema),
     ]
     try:
         stdout, stderr = run_process(cmd, cwd, timeout)
